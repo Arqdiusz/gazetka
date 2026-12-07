@@ -182,6 +182,7 @@ const CONFIG = {
     return;
   }
 
+  const TOUCH = matchMedia('(pointer:coarse)').matches;
   let imgW = 1276, imgH = 1789, ar = imgH / imgW;
   let pf = null, landscape = null, cur = 0;
   let pw = 0, sx = 0, sy = 0, vis = {x:0, y:0, w:1, h:1};
@@ -233,6 +234,7 @@ const CONFIG = {
       showPageCorners: true,
       disableFlipByClick: true,
       mobileScrollSupport: true,     // pionowy ruch palcem przewija stronę WWW
+      useMouseEvents: !TOUCH,        // na ekranach dotykowych gesty obsługuje kod poniżej
       swipeDistance: 25
     });
     pf.loadFromHTML(pages);
@@ -278,12 +280,19 @@ const CONFIG = {
     try { history.replaceState(null, '', '#' + ps[0]); } catch(e){}
   }
 
-  function next(){ if (!pf) return; zoomOut(); hideHint(); pf.flipNext('bottom'); }
-  function prev(){ if (!pf) return; zoomOut(); hideHint(); pf.flipPrev('bottom'); }
+  // przyciski/gesty: na chwilę zezwól bibliotece na „kliknięcie w róg”
+  // (bez tego w trybie 1 strony nie działa cofanie)
+  function viaLib(fn){
+    const st = pf.getSettings(), old = st.disableFlipByClick;
+    st.disableFlipByClick = false;
+    try { fn(); } finally { st.disableFlipByClick = old; }
+  }
+  function next(){ if (!pf) return; zoomOut(); hideHint(); viaLib(() => pf.flipNext('bottom')); }
+  function prev(){ if (!pf) return; zoomOut(); hideHint(); viaLib(() => pf.flipPrev('bottom')); }
   function goTo(p){
     if (!pf || shown(cur).includes(p)) return;
     zoomOut(); hideHint();
-    pf.flip(p, 'bottom');
+    viaLib(() => pf.flip(p, 'bottom'));
   }
 
   /* ================= ZOOM (płynny) ================= */
@@ -418,6 +427,28 @@ const CONFIG = {
   window.addEventListener('touchend', e => {
     if (pinch && e.touches.length < 2){ pinch = null; if (Z < 1.05) zoomOut(); }
   }, true);
+
+  // przesunięcie palcem w bok = kartkowanie (w obie strony, bez limitu czasu)
+  let sw = null;
+  vp.addEventListener('touchstart', e => {
+    if (!TOUCH || e.touches.length !== 1 || Z > 1.01 || e.target.closest('button, #thumbs')){ sw = null; return; }
+    const t = e.touches[0];
+    sw = {x:t.clientX, y:t.clientY, lock:null};
+  }, {passive:true});
+  vp.addEventListener('touchmove', e => {
+    if (!sw) return;
+    if (pinch || e.touches.length !== 1){ sw = null; return; }
+    const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.lock && Math.abs(dx) + Math.abs(dy) > 10) sw.lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (sw.lock === 'x' && e.cancelable) e.preventDefault();   // poziomo: nie przewijaj strony WWW
+  }, {passive:false});
+  vp.addEventListener('touchend', e => {
+    if (!sw) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x;
+    if (sw.lock === 'x' && Math.abs(dx) > 30 && !pinch && Z <= 1.01) dx < 0 ? next() : prev();
+    sw = null;
+  });
+  vp.addEventListener('touchcancel', () => { sw = null; });
 
   /* ================= KLAWIATURA I PRZYCISKI ================= */
   document.addEventListener('keydown', e => {
