@@ -238,6 +238,8 @@ const CONFIG = {
       swipeDistance: 25
     });
     pf.loadFromHTML(pages);
+    // wszystkie strony jako miękki papier (biblioteka robi okładkę i ostatnią stronę twardą)
+    for (let i = 0; i < pf.getPageCount(); i++){ try { pf.getPage(i).setDensity('soft'); } catch(e){} }
     book.style.minWidth = book.style.minHeight = '0';
     book.style.maxWidth = 'none';
     pf.update();
