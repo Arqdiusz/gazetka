@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Czas na Święta – gazetka T&amp;J</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23d71920%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2716%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27 font-weight=%27bold%27%3ET%26J%3C/text%3E%3C/svg%3E">
+<meta name="description" content="Gazetka świąteczna Tradycja &amp; Jakość – oferta ważna 07.12–23.12.2026">
+<style>
+  :root{
+    --red:#d71920; --navy-deep:#0b1c38;
+    --ink:#fff; --muted:rgba(255,255,255,.65);
+    --bar-h:56px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--navy-deep);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);
+    -webkit-tap-highlight-color:transparent}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;
+    background:radial-gradient(120% 90% at 50% 40%, #1d3f75 0%, var(--navy-deep) 70%)}
+
+  /* ---------- paski ---------- */
+  .bar{height:var(--bar-h);flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;
+    padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .top{background:var(--red);box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:5}
+  .top .title{flex:1;min-width:0;line-height:1.15}
+  .top .title b{display:block;font-size:17px;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .title span{font-size:12px;color:rgba(255,255,255,.85);white-space:nowrap}
+  .bottom{justify-content:center;background:rgba(6,16,34,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-top:1px solid rgba(255,255,255,.08);z-index:5;padding-bottom:env(safe-area-inset-bottom);height:calc(var(--bar-h) + env(safe-area-inset-bottom))}
+  .grp{display:flex;align-items:center;gap:4px}
+  .sep{width:1px;height:26px;background:rgba(255,255,255,.15);margin:0 6px}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+  .ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;transition:background .15s,opacity .15s}
+  .ib:hover{background:rgba(255,255,255,.12)}
+  .ib:active{background:rgba(255,255,255,.2)}
+  .ib:disabled{opacity:.3;cursor:default;background:none}
+  .ib:focus-visible,.nav:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #label{min-width:92px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+  #label b{color:#fff;font-weight:600}
+  #zoomPct{min-width:46px;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+  /* ---------- scena ---------- */
+  #viewport{position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  #zoomer{position:absolute;inset:0;transform-origin:0 0}
+  #stage{position:absolute;left:0;top:0;transition:transform .6s cubic-bezier(.45,.05,.35,1)}
+  #stage.noanim{transition:none}
+  #book{position:absolute!important;inset:0}
+  #book .stf__wrapper{position:absolute!important;inset:0;padding:0!important}
+  .pg{background:#fff;overflow:hidden}
+  .pg img{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none;-webkit-user-drag:none;user-select:none}
+  /* cień grzbietu w rozkładówce */
+  .landscape .pg.pl::after,.landscape .pg.pr::after{content:"";position:absolute;top:0;bottom:0;width:8%;pointer-events:none}
+  .landscape .pg.pl::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.05) 45%,transparent)}
+  .landscape .pg.pr::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.25),rgba(0,0,0,.06) 45%,transparent)}
+  /* warstwa przesuwania, aktywna tylko przy powiększeniu */
+  #pan{position:absolute;inset:0;z-index:3;display:none;cursor:grab}
+  #pan.on{display:block}
+  #pan.drag{cursor:grabbing}
+
+  /* ---------- strzałki boczne ---------- */
+  .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:52px;height:52px;border-radius:50%;
+    display:grid;place-items:center;background:rgba(255,255,255,.95);color:var(--red);
+    box-shadow:0 6px 20px rgba(0,0,0,.35);transition:transform .15s,opacity .2s}
+  .nav:hover{transform:translateY(-50%) scale(1.08)}
+  .nav:disabled{opacity:0;pointer-events:none}
+  .nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+  #prev{left:max(14px,env(safe-area-inset-left))}
+  #next{right:max(14px,env(safe-area-inset-right))}
+  #viewport.zoomed .nav{opacity:0;pointer-events:none}
+  @media (max-width:640px){ .nav{width:40px;height:40px;background:rgba(255,255,255,.85)} .nav svg{width:20px;height:20px} #prev{left:4px} #next{right:4px} }
+
+  /* ---------- podpowiedź, ładowanie, błąd ---------- */
+  #hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:4;background:rgba(6,16,34,.82);
+    padding:8px 14px;border-radius:999px;font-size:13px;color:#fff;white-space:nowrap;pointer-events:none;transition:opacity .6s;
+    max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+  #hint.hide{opacity:0}
+  #loader{position:absolute;inset:0;display:grid;place-items:center;z-index:6;transition:opacity .4s;text-align:center;padding:24px}
+  #loader.hide{opacity:0;pointer-events:none}
+  #loader i{width:42px;height:42px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- miniatury ---------- */
+  #thumbs{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;gap:10px;overflow-x:auto;padding:14px 16px;
+    background:rgba(6,16,34,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.7,.2,1);scrollbar-width:thin}
+  #thumbs.open{transform:none}
+  #thumbs button{flex:none;width:76px;text-align:center;font-size:12px;color:var(--muted)}
+  #thumbs img{display:block;width:76px;aspect-ratio:1276/1789;object-fit:cover;border-radius:4px;margin-bottom:5px;
+    border:2px solid transparent;opacity:.75;transition:opacity .15s,border-color .15s}
+  #thumbs button:hover img{opacity:1}
+  #thumbs button.active img{border-color:var(--red);opacity:1}
+  #thumbs button.active{color:#fff}
+
+  @media (max-width:520px){ .hide-sm{display:none!important} .top .title b{font-size:15px} }
+  @media (prefers-reduced-motion:reduce){ #stage,#thumbs{transition:none} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar top">
+    <div class="title">
+      <b id="title">Czas na Święta</b>
+      <span id="subtitle">Oferta ważna 07.12 – 23.12.2026</span>
+    </div>
+    <button class="ib" id="btnFs" title="Pełny ekran" aria-label="Pełny ekran">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </header>
+
+  <main id="viewport" aria-label="Gazetka">
+    <div id="zoomer"><div id="stage" class="noanim"></div></div>
+    <div id="pan"></div>
+    <button class="nav" id="prev" aria-label="Poprzednia strona"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="nav" id="next" aria-label="Następna strona"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div id="hint">Złap róg strony i przeciągnij · kółko myszy lub 2× klik = zoom</div>
+    <div id="thumbs" aria-label="Spis stron"></div>
+    <div id="loader"><i></i></div>
+  </main>
+
+  <footer class="bar bottom">
+    <div class="grp">
+      <button class="ib hide-sm" id="btnFirst" title="Pierwsza strona" aria-label="Pierwsza strona"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M7 6v12"/></svg></button>
+      <button class="ib" id="btnPrev" title="Poprzednia" aria-label="Poprzednia"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="label">–</div>
+      <button class="ib" id="btnNext" title="Następna" aria-label="Następna"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button class="ib hide-sm" id="btnLast" title="Ostatnia strona" aria-label="Ostatnia strona"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M17 6v12"/></svg></button>
+    </div>
+    <div class="sep"></div>
+    <div class="grp">
+      <button class="ib" id="btnZoomOut" title="Pomniejsz" aria-label="Pomniejsz"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-4-4"/></svg></button>
+      <div id="zoomPct" class="hide-sm">100%</div>
+      <button class="ib" id="btnZoomIn" title="Powiększ" aria-label="Powiększ"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
+    </div>
+    <div class="sep"></div>
+    <button class="ib" id="btnThumbs" title="Wszystkie strony" aria-label="Wszystkie strony"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="7" rx="1"/><rect x="14" y="4" width="6" height="7" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></button>
+  </footer>
+</div>
+
+<!-- StPageFlip – efekt kartkowania 3D (https://github.com/Nodlik/StPageFlip, licencja MIT) -->
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script>
+/* =========================================================
+   KONFIGURACJA – przy nowej gazetce zmieniasz tylko to
+   ========================================================= */
+const CONFIG = {
+  title:    'Czas na Święta',
+  subtitle: 'Oferta ważna 07.12 – 23.12.2026',
+  folder:   'pages/',
+  pages: [
+    'BN2026-STR.01.jpg','BN2026-STR.02.jpg','BN2026-STR.03.jpg','BN2026-STR.04.jpg',
+    'BN2026-STR.05.jpg','BN2026-STR.06.jpg','BN2026-STR.07.jpg','BN2026-STR.08.jpg',
+    'BN2026-STR.09.jpg','BN2026-STR.10.jpg','BN2026-STR.11.jpg','BN2026-STR.12.jpg'
+  ],
+  maxZoom: 4,        // maksymalne powiększenie
+  flipMs: 800        // czas przewracania strony (ms)
+};
+/* ========================================================= */
+
+(() => {
+  const $ = s => document.querySelector(s);
+  const SRC = CONFIG.pages.map(p => CONFIG.folder + p);
+  const N = SRC.length;
+  const vp = $('#viewport'), zoomer = $('#zoomer'), stage = $('#stage'), pan = $('#pan');
+
+  $('#title').textContent = CONFIG.title;
+  $('#subtitle').textContent = CONFIG.subtitle;
+  document.title = CONFIG.title + ' – gazetka';
+
+  if (!window.St || !St.PageFlip){
+    $('#loader').innerHTML = '<p>Nie udało się wczytać czytnika.<br>Sprawdź połączenie z internetem i odśwież stronę.</p>';
+    return;
+  }
+
+  let imgW = 1276, imgH = 1789, ar = imgH / imgW;
+  let pf = null, landscape = null, cur = 0;
+  let pw = 0, sx = 0, sy = 0, vis = {x:0, y:0, w:1, h:1};
+
+  /* ================= KSIĄŻKA (StPageFlip) ================= */
+  function measure(){
+    const vw = vp.clientWidth, vh = vp.clientHeight;
+    const land = vw >= 760 && vw / vh > 1.05;
+    const pad = vw < 640 ? 10 : 36;
+    const cols = land ? 2 : 1;
+    const p = Math.max(60, Math.min((vw - 2 * pad - (land ? 120 : 0)) / cols, (vh - 2 * pad) / ar));
+    return {vw, vh, land, pw: p, w: p * cols, h: p * ar};
+  }
+
+  function build(startPage){
+    const m = measure();
+    landscape = m.land; pw = m.pw;
+    stage.classList.add('noanim');
+    stage.style.width = m.w + 'px'; stage.style.height = m.h + 'px';
+    sx = (m.vw - m.w) / 2; sy = (m.vh - m.h) / 2;
+
+    if (pf){ try { pf.destroy(); } catch(e){} pf = null; }
+    stage.innerHTML = '';
+    const book = document.createElement('div');
+    book.id = 'book';
+    book.className = landscape ? 'landscape' : 'portrait';
+    stage.appendChild(book);
+
+    const pages = SRC.map((src, i) => {
+      const d = document.createElement('div');
+      d.className = 'pg ' + (i === 0 ? '' : (i % 2 ? 'pl' : 'pr'));
+      const im = new Image(); im.src = src; im.alt = 'Strona ' + (i + 1); im.draggable = false;
+      d.appendChild(im);
+      return d;
+    });
+
+    pf = new St.PageFlip(book, {
+      width: imgW, height: imgH,
+      size: 'stretch',
+      minWidth: landscape ? 50 : 20000,   // wymusza tryb 1 strony na wąskich ekranach
+      maxWidth: 40000, minHeight: 50, maxHeight: 40000,
+      autoSize: false,
+      usePortrait: !landscape,
+      showCover: true,
+      startPage: startPage || 0,
+      flippingTime: CONFIG.flipMs,
+      maxShadowOpacity: 0.55,
+      drawShadow: true,
+      showPageCorners: true,
+      disableFlipByClick: true,
+      mobileScrollSupport: false,
+      swipeDistance: 25
+    });
+    pf.loadFromHTML(pages);
+    book.style.minWidth = book.style.minHeight = '0';
+    book.style.maxWidth = 'none';
+    pf.update();
+
+    pf.on('flip', e => { cur = e.data; updateUI(); place(); });
+    cur = pf.getCurrentPageIndex();
+    place(); updateUI();
+    requestAnimationFrame(() => stage.classList.remove('noanim'));
+  }
+
+  // jakie strony są teraz widoczne
+  function shown(i){
+    if (!landscape) return [i];
+    if (i === 0) return [0];
+    const left = i % 2 ? i : i - 1;
+    return left + 1 < N ? [left, left + 1] : [left];
+  }
+
+  // przesunięcie, żeby okładka / ostatnia strona były na środku
+  function place(){
+    const s = shown(cur);
+    let shift = 0, vx = sx, vw = pw * (landscape ? 2 : 1);
+    if (landscape && s.length === 1){
+      if (s[0] === 0){ shift = -pw / 2; vx = sx + shift + pw; vw = pw; }
+      else { shift = pw / 2; vx = sx + shift; vw = pw; }
+    }
+    stage.style.transform = `translate(${sx + shift}px, ${sy}px)`;
+    vis = {x: vx, y: sy, w: vw, h: pw * ar};
+  }
+
+  function updateUI(){
+    const ps = shown(cur).map(p => p + 1);
+    $('#label').innerHTML = `<b>${ps.join('–')}</b> / ${N}`;
+    const atStart = ps[0] === 1, atEnd = ps[ps.length - 1] === N;
+    $('#prev').disabled = $('#btnPrev').disabled = $('#btnFirst').disabled = atStart;
+    $('#next').disabled = $('#btnNext').disabled = $('#btnLast').disabled = atEnd;
+    document.querySelectorAll('#thumbs button').forEach(b => b.classList.toggle('active', ps.includes(+b.dataset.p + 1)));
+    const act = document.querySelector('#thumbs button.active');
+    if (act && $('#thumbs').classList.contains('open')) act.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'});
+    try { history.replaceState(null, '', '#' + ps[0]); } catch(e){}
+  }
+
+  function next(){ if (!pf) return; zoomOut(); hideHint(); pf.flipNext('bottom'); }
+  function prev(){ if (!pf) return; zoomOut(); hideHint(); pf.flipPrev('bottom'); }
+  function goTo(p){
+    if (!pf || shown(cur).includes(p)) return;
+    zoomOut(); hideHint();
+    pf.flip(p, 'bottom');
+  }
+
+  /* ================= ZOOM (płynny) ================= */
+  let z = 1, tx = 0, ty = 0;      // aktualnie wyświetlane
+  let Z = 1, TX = 0, TY = 0;      // cel animacji
+  let raf = 0;
+
+  function clampTarget(){
+    const W = vp.clientWidth, H = vp.clientHeight;
+    const cw = vis.w * Z, ch = vis.h * Z;
+    TX = cw <= W ? (W - cw) / 2 - vis.x * Z : Math.min(-vis.x * Z, Math.max(W - (vis.x + vis.w) * Z, TX));
+    TY = ch <= H ? (H - ch) / 2 - vis.y * Z : Math.min(-vis.y * Z, Math.max(H - (vis.y + vis.h) * Z, TY));
+    if (Z <= 1.001){ Z = 1; TX = 0; TY = 0; }
+  }
+  function render(){
+    zoomer.style.transform = (z === 1 && tx === 0 && ty === 0) ? '' : `translate(${tx}px, ${ty}px) scale(${z})`;
+    $('#zoomPct').textContent = Math.round(Z * 100) + '%';
+  }
+  function tick(){
+    const k = 0.2;
+    z += (Z - z) * k; tx += (TX - tx) * k; ty += (TY - ty) * k;
+    if (Math.abs(Z - z) < 0.001 && Math.abs(TX - tx) < 0.3 && Math.abs(TY - ty) < 0.3){
+      z = Z; tx = TX; ty = TY; render(); raf = 0; return;
+    }
+    render(); raf = requestAnimationFrame(tick);
+  }
+  function kick(instant){
+    const zoomed = Z > 1.001;
+    vp.classList.toggle('zoomed', zoomed);
+    pan.classList.toggle('on', zoomed);
+    $('#btnZoomOut').disabled = !zoomed;
+    $('#btnZoomIn').disabled = Z >= CONFIG.maxZoom - 0.01;
+    if (instant){ cancelAnimationFrame(raf); raf = 0; z = Z; tx = TX; ty = TY; render(); return; }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  // powiększ do nz z punktem (px,py) w miejscu
+  function zoomTo(nz, px, py, instant){
+    nz = Math.min(CONFIG.maxZoom, Math.max(1, nz));
+    TX = px - (px - TX) * nz / Z;
+    TY = py - (py - TY) * nz / Z;
+    Z = nz; clampTarget(); kick(instant);
+    hideHint();
+  }
+  function zoomOut(){ if (Z > 1){ Z = 1; TX = 0; TY = 0; kick(); } }
+  const zoomCenter = f => zoomTo(Z * f, vp.clientWidth / 2, vp.clientHeight / 2);
+  const rel = e => { const r = vp.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
+
+  // kółko myszy = zoom, gest poziomy na touchpadzie = przewijanie / kartkowanie
+  let wheelAcc = 0, wheelLock = 0;
+  vp.addEventListener('wheel', e => {
+    if (e.target.closest('#thumbs')) return;
+    e.preventDefault();
+    const p = rel(e);
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey){
+      if (Z > 1){ TX -= e.deltaX; clampTarget(); kick(true); return; }
+      if (Date.now() < wheelLock) return;
+      wheelAcc += e.deltaX;
+      if (Math.abs(wheelAcc) > 60){ wheelAcc > 0 ? next() : prev(); wheelAcc = 0; wheelLock = Date.now() + 900; }
+      return;
+    }
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    const f = Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0022));
+    zoomTo(Z * f, p.x, p.y);
+  }, {passive:false});
+
+  // podwójne kliknięcie / stuknięcie
+  let lastTap = {t:0, x:0, y:0}, down = null;
+  vp.addEventListener('pointerdown', e => {
+    if (e.target.closest('button, #thumbs')) return;
+    down = {x:e.clientX, y:e.clientY, t:Date.now()};
+  }, true);
+  vp.addEventListener('pointerup', e => {
+    if (!down || e.target.closest('button, #thumbs')) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8, quick = Date.now() - down.t < 350;
+    down = null;
+    if (moved || !quick || pinch) return;
+    const now = Date.now();
+    if (now - lastTap.t < 330 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30){
+      const p = rel(e);
+      if (Z > 1.01) zoomOut(); else zoomTo(2.5, p.x, p.y);
+      lastTap.t = 0;
+    } else lastTap = {t:now, x:e.clientX, y:e.clientY};
+  }, true);
+  vp.addEventListener('dblclick', e => e.preventDefault());
+
+  // przesuwanie powiększonej strony
+  let drag = null;
+  pan.addEventListener('pointerdown', e => {
+    if (pinch) return;
+    pan.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, tx:TX, ty:TY, vx:0, vy:0, lx:e.clientX, ly:e.clientY, lt:performance.now()};
+    pan.classList.add('drag');
+  });
+  pan.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id || pinch) return;
+    TX = drag.tx + e.clientX - drag.x; TY = drag.ty + e.clientY - drag.y;
+    const now = performance.now(), dt = Math.max(1, now - drag.lt);
+    drag.vx = (e.clientX - drag.lx) / dt; drag.vy = (e.clientY - drag.ly) / dt;
+    drag.lx = e.clientX; drag.ly = e.clientY; drag.lt = now;
+    clampTarget(); kick(true);
+  });
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!pinch){ TX += drag.vx * 180; TY += drag.vy * 180; clampTarget(); kick(); }   // bezwładność
+    drag = null; pan.classList.remove('drag');
+  };
+  pan.addEventListener('pointerup', endDrag);
+  pan.addEventListener('pointercancel', endDrag);
+
+  // szczypanie dwoma palcami (blokuje kartkowanie na czas gestu)
+  let pinch = null;
+  const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const tmid = t => rel({clientX:(t[0].clientX + t[1].clientX) / 2, clientY:(t[0].clientY + t[1].clientY) / 2});
+  vp.addEventListener('touchstart', e => {
+    if (e.touches.length >= 2){
+      e.stopPropagation(); e.preventDefault();
+      const m = tmid(e.touches);
+      pinch = {d: tdist(e.touches), z: Z, mx: m.x, my: m.y, tx: TX, ty: TY};
+      drag = null;
+    }
+  }, {capture:true, passive:false});
+  window.addEventListener('touchmove', e => {
+    if (!pinch) return;
+    e.stopPropagation(); e.preventDefault();
+    if (e.touches.length < 2) return;
+    const m = tmid(e.touches);
+    const nz = Math.min(CONFIG.maxZoom, Math.max(1, pinch.z * tdist(e.touches) / pinch.d));
+    TX = m.x - (pinch.mx - pinch.tx) * nz / pinch.z;
+    TY = m.y - (pinch.my - pinch.ty) * nz / pinch.z;
+    Z = nz; clampTarget(); kick(true); hideHint();
+  }, {capture:true, passive:false});
+  window.addEventListener('touchend', e => {
+    if (pinch && e.touches.length < 2){ pinch = null; if (Z < 1.05) zoomOut(); }
+  }, true);
+
+  /* ================= KLAWIATURA I PRZYCISKI ================= */
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    switch (e.key){
+      case 'ArrowRight': case 'PageDown': case ' ':
+        if (Z > 1){ TX -= 120; clampTarget(); kick(); } else next(); break;
+      case 'ArrowLeft': case 'PageUp':
+        if (Z > 1){ TX += 120; clampTarget(); kick(); } else prev(); break;
+      case 'ArrowUp':   if (Z > 1){ TY += 120; clampTarget(); kick(); } break;
+      case 'ArrowDown': if (Z > 1){ TY -= 120; clampTarget(); kick(); } break;
+      case 'Home': goTo(0); break;
+      case 'End':  goTo(N - 1); break;
+      case '+': case '=': zoomCenter(1.5); break;
+      case '-': case '_': zoomCenter(1 / 1.5); break;
+      case '0': case 'Escape': zoomOut(); $('#thumbs').classList.remove('open'); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  $('#prev').onclick = $('#btnPrev').onclick = prev;
+  $('#next').onclick = $('#btnNext').onclick = next;
+  $('#btnFirst').onclick = () => goTo(0);
+  $('#btnLast').onclick = () => goTo(N - 1);
+  $('#btnZoomIn').onclick = () => zoomCenter(1.5);
+  $('#btnZoomOut').onclick = () => zoomCenter(1 / 1.5);
+  $('#btnThumbs').onclick = () => { $('#thumbs').classList.toggle('open'); updateUI(); };
+
+  const fsEl = document.documentElement;
+  if (!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)) $('#btnFs').style.display = 'none';
+  $('#btnFs').onclick = () => {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement)
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else {
+        const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl);
+        if (r && r.catch) r.catch(() => {});
+      }
+    } catch(e){}
+  };
+
+  const thumbs = $('#thumbs');
+  SRC.forEach((src, i) => {
+    const b = document.createElement('button');
+    b.dataset.p = i;
+    b.setAttribute('aria-label', 'Strona ' + (i + 1));
+    const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.src = src;
+    b.append(im, String(i + 1));
+    b.onclick = () => goTo(i);
+    thumbs.appendChild(b);
+  });
+
+  let hintTimer;
+  function hideHint(){ $('#hint').classList.add('hide'); clearTimeout(hintTimer); }
+
+  /* ================= START ================= */
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  const startPage = fromHash >= 1 && fromHash <= N ? fromHash - 1 : 0;
+
+  const first = new Image();
+  first.onload = first.onerror = () => {
+    if (first.naturalWidth){ imgW = first.naturalWidth; imgH = first.naturalHeight; ar = imgH / imgW; }
+    build(startPage);
+    kick(true);
+    $('#loader').classList.add('hide');
+    hintTimer = setTimeout(hideHint, 6000);
+  };
+  first.src = SRC[startPage];
+
+  let rz;
+  window.addEventListener('resize', () => {
+    clearTimeout(rz);
+    rz = setTimeout(() => {
+      if (!pf) return;
+      Z = 1; TX = 0; TY = 0; kick(true);
+      const m = measure();
+      if (m.land !== landscape){ build(cur); return; }
+      pw = m.pw;
+      stage.classList.add('noanim');
+      stage.style.width = m.w + 'px'; stage.style.height = m.h + 'px';
+      sx = (m.vw - m.w) / 2; sy = (m.vh - m.h) / 2;
+      pf.update(); place();
+      requestAnimationFrame(() => stage.classList.remove('noanim'));
+    }, 120);
+  });
+})();
+</script>
+</body>
+</html>
