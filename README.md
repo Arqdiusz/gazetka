@@ -15,14 +15,16 @@ Czytnik gazetki z realistycznym kartkowaniem 3D (biblioteka [StPageFlip](https:/
 3. Po ~1 minucie gazetka działa pod adresem: `https://arqdiusz.github.io/gazetka/`
 
 ## Osadzenie na stronie WWW
+Ramka sama dopasowuje wysokość do szerokości (telefon / komputer):
 ```html
-<div style="position:relative;width:100%;height:85vh;min-height:520px">
+<div style="container-type:inline-size;width:100%">
   <iframe src="https://arqdiusz.github.io/gazetka/"
-          style="position:absolute;inset:0;width:100%;height:100%;border:0"
+          style="display:block;width:100%;height:min(calc(100cqw * 1.402 + 60px), 90vh);min-height:420px;border:0"
           allow="fullscreen" allowfullscreen loading="lazy"
           title="Gazetka świąteczna"></iframe>
 </div>
 ```
+W ramce czerwony pasek z tytułem jest ukryty (tytuł i daty są na stronie WWW). Wraca w trybie pełnego ekranu.
 
 ## Nowa gazetka
 1. Podmień pliki JPG w folderze `pages/`.

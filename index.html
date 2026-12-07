@@ -32,7 +32,7 @@
   .sep{width:1px;height:26px;background:rgba(255,255,255,.15);margin:0 6px}
   button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
   .ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;transition:background .15s,opacity .15s}
-  .ib:hover{background:rgba(255,255,255,.12)}
+  @media (hover:hover){ .ib:hover{background:rgba(255,255,255,.12)} }
   .ib:active{background:rgba(255,255,255,.2)}
   .ib:disabled{opacity:.3;cursor:default;background:none}
   .ib:focus-visible,.nav:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -42,7 +42,7 @@
   #zoomPct{min-width:46px;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 
   /* ---------- scena ---------- */
-  #viewport{position:relative;flex:1;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  #viewport{position:relative;flex:1;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
   #zoomer{position:absolute;inset:0;transform-origin:0 0}
   #stage{position:absolute;left:0;top:0;transition:transform .6s cubic-bezier(.45,.05,.35,1)}
   #stage.noanim{transition:none}
@@ -55,7 +55,8 @@
   .landscape .pg.pl::after{right:0;background:linear-gradient(to left,rgba(0,0,0,.22),rgba(0,0,0,.05) 45%,transparent)}
   .landscape .pg.pr::after{left:0;background:linear-gradient(to right,rgba(0,0,0,.25),rgba(0,0,0,.06) 45%,transparent)}
   /* warstwa przesuwania, aktywna tylko przy powiększeniu */
-  #pan{position:absolute;inset:0;z-index:3;display:none;cursor:grab}
+  #viewport.zoomed{touch-action:none}
+  #pan{position:absolute;inset:0;z-index:3;display:none;cursor:grab;touch-action:none}
   #pan.on{display:block}
   #pan.drag{cursor:grabbing}
 
@@ -63,7 +64,7 @@
   .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:52px;height:52px;border-radius:50%;
     display:grid;place-items:center;background:rgba(255,255,255,.95);color:var(--red);
     box-shadow:0 6px 20px rgba(0,0,0,.35);transition:transform .15s,opacity .2s}
-  .nav:hover{transform:translateY(-50%) scale(1.08)}
+  @media (hover:hover){ .nav:hover{transform:translateY(-50%) scale(1.08)} }
   .nav:disabled{opacity:0;pointer-events:none}
   .nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
   #prev{left:max(14px,env(safe-area-inset-left))}
@@ -94,6 +95,13 @@
   #thumbs button.active{color:#fff}
 
   @media (max-width:520px){ .hide-sm{display:none!important} .top .title b{font-size:15px} }
+  @media (max-width:420px){ .bar{gap:2px;padding-left:6px;padding-right:6px} .ib{width:36px;height:36px} #label{min-width:60px} .sep{margin:0 3px} }
+  @media (max-width:340px){ #btnZoomOut{display:none} }
+  /* osadzenie w ramce: bez czerwonego paska (tytuł i daty są już na stronie WWW) */
+  .embed .top{display:none}
+  :fullscreen .top{display:flex!important}
+  #btnFs2{display:none}
+  .embed #btnFs2{display:grid}
   @media (prefers-reduced-motion:reduce){ #stage,#thumbs{transition:none} }
 </style>
 </head>
@@ -134,6 +142,7 @@
       <button class="ib" id="btnZoomIn" title="Powiększ" aria-label="Powiększ"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-4-4"/></svg></button>
     </div>
     <div class="sep"></div>
+    <button class="ib" id="btnFs2" title="Pełny ekran" aria-label="Pełny ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="ib" id="btnThumbs" title="Wszystkie strony" aria-label="Wszystkie strony"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="7" rx="1"/><rect x="14" y="4" width="6" height="7" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></button>
   </footer>
 </div>
@@ -181,7 +190,7 @@ const CONFIG = {
   function measure(){
     const vw = vp.clientWidth, vh = vp.clientHeight;
     const land = vw >= 760 && vw / vh > 1.05;
-    const pad = vw < 640 ? 10 : 36;
+    const pad = vw < 640 ? 6 : 36;
     const cols = land ? 2 : 1;
     const p = Math.max(60, Math.min((vw - 2 * pad - (land ? 120 : 0)) / cols, (vh - 2 * pad) / ar));
     return {vw, vh, land, pw: p, w: p * cols, h: p * ar};
@@ -223,7 +232,7 @@ const CONFIG = {
       drawShadow: true,
       showPageCorners: true,
       disableFlipByClick: true,
-      mobileScrollSupport: false,
+      mobileScrollSupport: true,     // pionowy ruch palcem przewija stronę WWW
       swipeDistance: 25
     });
     pf.loadFromHTML(pages);
@@ -439,7 +448,11 @@ const CONFIG = {
   $('#btnThumbs').onclick = () => { $('#thumbs').classList.toggle('open'); updateUI(); };
 
   const fsEl = document.documentElement;
-  if (!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)) $('#btnFs').style.display = 'none';
+  let embedded = false;
+  try { embedded = window.self !== window.top; } catch(e){ embedded = true; }
+  if (embedded || /[?&]embed/.test(location.search)) document.documentElement.classList.add('embed');
+  if (!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)){ $('#btnFs').style.display = 'none'; $('#btnFs2').style.setProperty('display','none','important'); }
+  $('#btnFs2').onclick = () => $('#btnFs').onclick();
   $('#btnFs').onclick = () => {
     try {
       if (document.fullscreenElement || document.webkitFullscreenElement)
@@ -462,6 +475,7 @@ const CONFIG = {
     thumbs.appendChild(b);
   });
 
+  if (matchMedia('(pointer:coarse)').matches) $('#hint').textContent = 'Przesuń palcem w bok · stuknij 2× aby powiększyć';
   let hintTimer;
   function hideHint(){ $('#hint').classList.add('hide'); clearTimeout(hintTimer); }
 
