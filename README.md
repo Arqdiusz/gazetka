@@ -26,6 +26,8 @@ Ramka sama dopasowuje wysokość do szerokości (telefon / komputer):
 ```
 W ramce czerwony pasek z tytułem jest ukryty (tytuł i daty są na stronie WWW). Wraca w trybie pełnego ekranu.
 
+**Otwieranie na pełnym ekranie:** na telefonach i tabletach osadzona gazetka pokazuje okładkę z przyciskiem „Otwórz gazetkę”. Po stuknięciu włącza się pełny ekran. Na iPhonie, który nie obsługuje pełnego ekranu dla stron, gazetka otwiera się w nowej karcie. Ustawienie `fullscreenOpen` w `CONFIG`: `'mobile'` (domyślnie), `'always'` (także komputer) albo `'never'`.
+
 ## Nowa gazetka
 1. Podmień pliki JPG w folderze `pages/`.
 2. W `index.html` (na górze skryptu, sekcja `CONFIG`) zmień `title`, `subtitle` i listę `pages`.

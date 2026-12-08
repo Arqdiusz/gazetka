@@ -101,12 +101,23 @@
   .embed .top{display:none}
   :fullscreen .top{display:flex!important}
   #btnFs2{display:none}
+  /* zasłona „Otwórz gazetkę” (osadzenie → pełny ekran) */
+  #gate{position:fixed;inset:0;z-index:20;display:none;place-items:center;cursor:pointer;
+    background:linear-gradient(to bottom,rgba(11,28,56,0) 30%,rgba(11,28,56,.45))}
+  .gate #gate{display:grid}
+  .gate .nav,.gate #hint{display:none}
+  #gate span{display:flex;align-items:center;gap:10px;background:var(--red);color:#fff;font-weight:700;font-size:17px;
+    padding:15px 24px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:transform .15s}
+  #gate:hover span{transform:scale(1.05)}
+  #gate svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   .embed #btnFs2{display:grid}
+  :fullscreen #btnFs2{display:none!important}
   @media (prefers-reduced-motion:reduce){ #stage,#thumbs{transition:none} }
 </style>
 </head>
 <body>
 <div id="app">
+  <button id="gate" aria-label="Otwórz gazetkę na pełnym ekranie"><span><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><b id="gateTxt">Otwórz gazetkę</b></span></button>
   <header class="bar top">
     <div class="title">
       <b id="title">Czas na Święta</b>
@@ -163,6 +174,9 @@ const CONFIG = {
     'BN2026-STR.09.jpg','BN2026-STR.10.jpg','BN2026-STR.11.jpg','BN2026-STR.12.jpg'
   ],
   maxZoom: 4,        // maksymalne powiększenie
+  // Osadzona na stronie WWW gazetka otwiera się na pełnym ekranie:
+  // 'mobile' = tylko na telefonach/tabletach, 'always' = zawsze, 'never' = nigdy
+  fullscreenOpen: 'mobile',
   flipMs: 800        // czas przewracania strony (ms)
 };
 /* ========================================================= */
@@ -483,19 +497,50 @@ const CONFIG = {
   const fsEl = document.documentElement;
   let embedded = false;
   try { embedded = window.self !== window.top; } catch(e){ embedded = true; }
-  if (embedded || /[?&]embed/.test(location.search)) document.documentElement.classList.add('embed');
-  if (!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen)){ $('#btnFs').style.display = 'none'; $('#btnFs2').style.setProperty('display','none','important'); }
-  $('#btnFs2').onclick = () => $('#btnFs').onclick();
-  $('#btnFs').onclick = () => {
+  if (embedded || /[?&]embed/.test(location.search)) fsEl.classList.add('embed');
+
+  const canFs = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen));
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (!canFs){ $('#btnFs').style.display = 'none'; $('#btnFs2').style.setProperty('display','none','important'); }
+
+  // pełny ekran; gdy przeglądarka nie pozwala (np. iPhone) – gazetka w nowej karcie
+  function openTab(){
+    const url = location.href.split('#')[0] + '#' + (shown(cur)[0] + 1);
+    const w = window.open(url, '_blank');
+    if (!w) location.href = url;
+  }
+  function enterFs(){
+    if (!canFs){ openTab(); return; }
     try {
-      if (document.fullscreenElement || document.webkitFullscreenElement)
-        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-      else {
-        const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl);
-        if (r && r.catch) r.catch(() => {});
-      }
-    } catch(e){}
-  };
+      const r = (fsEl.requestFullscreen || fsEl.webkitRequestFullscreen).call(fsEl);
+      if (r && r.catch) r.catch(openTab);
+    } catch(e){ openTab(); }
+  }
+  function toggleFs(){
+    if (isFs()){ try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch(e){} }
+    else enterFs();
+  }
+  $('#btnFs').onclick = $('#btnFs2').onclick = toggleFs;
+
+  const ICON_FS = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const ICON_X  = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const gateOn = embedded && (CONFIG.fullscreenOpen === 'always' ||
+    (CONFIG.fullscreenOpen === 'mobile' && (TOUCH || window.innerWidth < 760)));
+  if (!canFs) $('#gateTxt').textContent = 'Otwórz gazetkę';
+  else if (!TOUCH) $('#gateTxt').textContent = 'Otwórz na pełnym ekranie';
+  function syncFs(){
+    const on = isFs();
+    fsEl.classList.toggle('gate', gateOn && !on);
+    ['#btnFs', '#btnFs2'].forEach(id => {
+      const b = $(id); b.innerHTML = on ? ICON_X : ICON_FS;
+      b.title = on ? 'Zamknij pełny ekran' : 'Pełny ekran'; b.setAttribute('aria-label', b.title);
+    });
+    if (on) zoomOut();
+  }
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  $('#gate').onclick = enterFs;
+  syncFs();
 
   const thumbs = $('#thumbs');
   SRC.forEach((src, i) => {
